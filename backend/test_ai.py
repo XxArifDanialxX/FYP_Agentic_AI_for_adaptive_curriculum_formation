@@ -2,13 +2,15 @@ import os
 from google import genai
 from tavily import TavilyClient
 
-# Replace with your NEW keys
-GENAI_KEY = "AIzaSyBrqD9MQxqhBgHnO_FiEk89HjY1h1QeHHM"
-TAVILY_KEY = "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"
+# Read keys from the environment (GEMINI_API_KEY, TAVILY_API_KEY)
+GENAI_KEY = os.getenv("GEMINI_API_KEY")
+TAVILY_KEY = os.getenv("TAVILY_API_KEY")
 
 def test():
     print("--- 1. Testing Gemini Brain ---")
     try:
+        if not GENAI_KEY:
+            raise RuntimeError("GEMINI_API_KEY not set")
         client = genai.Client(api_key=GENAI_KEY)
         res = client.models.generate_content(model="gemini-2.5-flash", contents="Hi")
         print(f"Gemini Success: {res.text}")
@@ -17,6 +19,8 @@ def test():
 
     print("\n--- 2. Testing Tavily Researcher ---")
     try:
+        if not TAVILY_KEY:
+            raise RuntimeError("TAVILY_API_KEY not set")
         tavily = TavilyClient(api_key=TAVILY_KEY)
         res = tavily.search(query="Top jobs in Malaysia 2026")
         print(f"Tavily Success: Found {len(res['results'])} results")

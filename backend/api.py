@@ -25,12 +25,16 @@ SPEC_NAMES = [
     'DIGITAL TRANSFORMATION'
 ]
 
-# API Keys (Set as environment variables on Render)
-GENAI_KEY = os.getenv("GEMINI_API_KEY", "")
-TAVILY_KEY = os.getenv("TAVILY_API_KEY", "")
+# API Keys — set GEMINI_API_KEY and TAVILY_API_KEY in the environment
+GENAI_KEY = os.getenv("GEMINI_API_KEY")
+TAVILY_KEY = os.getenv("TAVILY_API_KEY")
 
-client = genai.Client(api_key=GENAI_KEY)
-tavily = TavilyClient(api_key=TAVILY_KEY)
+client = genai.Client(api_key=GENAI_KEY) if GENAI_KEY else None
+tavily = TavilyClient(api_key=TAVILY_KEY) if TAVILY_KEY else None
+if not GENAI_KEY:
+    print("WARNING: GEMINI_API_KEY not set — AI orchestration uses static fallback.")
+if not TAVILY_KEY:
+    print("WARNING: TAVILY_API_KEY not set — career insights use static fallback.")
 MODEL_ID = "gemini-2.5-flash" 
 
 # ==================== HELPERS ====================

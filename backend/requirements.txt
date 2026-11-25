@@ -3,6 +3,6 @@ flask-cors
 requests
 numpy
 scipy
-google-generativeai
+google-genai
 tavily-python
 gunicorn
