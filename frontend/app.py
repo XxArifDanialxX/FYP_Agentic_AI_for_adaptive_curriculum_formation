@@ -1,11 +1,61 @@
 import os
+import secrets
+from fractions import Fraction
+from pathlib import Path
 import requests
 import json
 from flask import Flask, render_template, request, redirect, url_for, session
 
+
+def _load_dotenv_files(*paths):
+    """Load key=value pairs from .env files without overriding existing env vars."""
+    for path in paths:
+        env_path = Path(path)
+        if not env_path.is_file():
+            continue
+        with env_path.open("r", encoding="utf-8") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("export "):
+                    line = line[len("export "):].strip()
+                if "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip()
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                    value = value[1:-1]
+                if key:
+                    os.environ.setdefault(key, value)
+
+
+_FRONTEND_DIR = Path(__file__).resolve().parent
+_load_dotenv_files(_FRONTEND_DIR / ".env", _FRONTEND_DIR.parent / ".env")
+
 app = Flask(__name__)
-app.secret_key = 'fyp_final_secure_2026'
+_secret_key = os.getenv("FLASK_SECRET_KEY")
+if not _secret_key:
+    _secret_key = secrets.token_hex(32)
+    print("WARNING: FLASK_SECRET_KEY not set — using ephemeral session key.")
+app.secret_key = _secret_key
 API_BASE_URL = os.getenv("API_URL", "http://127.0.0.1:5001")
+API_KEY = os.getenv("API_KEY")
+
+
+def api_headers():
+    return {"X-API-Key": API_KEY} if API_KEY else {}
+
+
+def parse_qrof_cell(val):
+    """Safely parse a positive number or fraction (e.g. '3', '0.5', '1/3') without eval()."""
+    if val is None or not str(val).strip():
+        raise ValueError("Matrix cell cannot be empty.")
+    num = float(Fraction(str(val).strip()))
+    if not (0 < num <= 9):
+        raise ValueError("Matrix cell must be greater than 0 and at most 9.")
+    return num
 
 # ==================== DATA CONSTANTS ====================
 
@@ -70,7 +120,7 @@ def expert_criteria():
     d = requests.get(f"{API_BASE_URL}/api/get_data").json()
     if request.method == 'POST':
         d['criteria'] = json.loads(request.form.get('criteria_json'))
-        requests.post(f"{API_BASE_URL}/api/save_data", json=d)
+        requests.post(f"{API_BASE_URL}/api/save_data", json=d, headers=api_headers())
     return render_template('expert/criteria.html', data=d)
 
 @app.route('/expert/riasec', methods=['GET', 'POST'])
@@ -78,7 +128,7 @@ def expert_riasec():
     d = requests.get(f"{API_BASE_URL}/api/get_data").json()
     if request.method == 'POST':
         d['riasec_weights'] = json.loads(request.form.get('riasec_json'))
-        requests.post(f"{API_BASE_URL}/api/save_data", json=d)
+        requests.post(f"{API_BASE_URL}/api/save_data", json=d, headers=api_headers())
     return render_template('expert/riasec.html', data=d)
 
 @app.route('/expert/qrof', methods=['GET', 'POST'])
@@ -86,14 +136,22 @@ def expert_qrof():
     d = requests.get(f"{API_BASE_URL}/api/get_data").json()
     if request.method == 'POST':
         matrix = []
-        for i in range(4):
-            row = []
-            for j in range(4):
-                v = request.form.get(f'cell_{i}_{j}')
-                row.append(eval(v) if '/' in v else float(v))
-            matrix.append(row)
+        try:
+            for i in range(4):
+                row = []
+                for j in range(4):
+                    v = request.form.get(f'cell_{i}_{j}')
+                    row.append(parse_qrof_cell(v))
+                matrix.append(row)
+        except (ValueError, ZeroDivisionError) as exc:
+            return render_template(
+                'expert/qrof.html',
+                matrix=d['mcdm']['qrof']['matrix'],
+                labels=["SPM", "Uni", "Skills", "Apt"],
+                error=f"Invalid matrix value: {exc}",
+            ), 400
         d['mcdm']['qrof']['matrix'] = matrix
-        requests.post(f"{API_BASE_URL}/api/save_data", json=d)
+        requests.post(f"{API_BASE_URL}/api/save_data", json=d, headers=api_headers())
         return redirect(url_for('expert_dashboard'))
     return render_template('expert/qrof.html', matrix=d['mcdm']['qrof']['matrix'], labels=["SPM", "Uni", "Skills", "Apt"])
 
@@ -110,7 +168,7 @@ def expert_bwm_2():
         d = requests.get(f"{API_BASE_URL}/api/get_data").json()
         ks = ["spm_results", "previous_semester", "technical_skills", "aptitude_test"]
         d['mcdm']['bwm'] = {"best_criteria": session['b_b'], "worst_criteria": session['b_w'], "best_vectors": [float(request.form.get(f'best_to_{k}')) for k in ks], "worst_vectors": [float(request.form.get(f'{k}_to_worst')) for k in ks]}
-        requests.post(f"{API_BASE_URL}/api/save_data", json=d)
+        requests.post(f"{API_BASE_URL}/api/save_data", json=d, headers=api_headers())
         return redirect(url_for('expert_dashboard'))
     return render_template('expert/bwm_step2.html', best=session['b_b'], worst=session['b_w'], keys=["spm_results", "previous_semester", "technical_skills", "aptitude_test"], labels={"spm_results": "SPM", "previous_semester": "Uni", "technical_skills": "Skills", "aptitude_test": "Apt"})
 
@@ -128,7 +186,7 @@ def expert_swara_2():
     if request.method == 'POST':
         d = requests.get(f"{API_BASE_URL}/api/get_data").json()
         d['mcdm']['swara'] = {"rank_order": session['sw_ord'], "comparative_scores": [float(request.form.get(f'sj_{session["sw_ord"][i]}')) for i in range(1, 4)]}
-        requests.post(f"{API_BASE_URL}/api/save_data", json=d)
+        requests.post(f"{API_BASE_URL}/api/save_data", json=d, headers=api_headers())
         return redirect(url_for('expert_dashboard'))
     return render_template('expert/swara_step2.html', sorted_keys=session['sw_ord'], labels={"spm_results": "SPM", "previous_semester": "Uni", "technical_skills": "Skills", "aptitude_test": "Apt"})
 
@@ -194,4 +252,5 @@ def student_results():
                            methods=resp['method_results'].keys())
 
 if __name__ == '__main__':
-    app.run(port=5000, debug=True)
+    debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(port=5000, debug=debug_mode)

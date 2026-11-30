@@ -1,6 +1,8 @@
 import os
+import hmac
 import json
 import traceback
+from pathlib import Path
 import numpy as np
 import re
 from flask import Flask, request, jsonify
@@ -10,10 +12,24 @@ from tavily import TavilyClient
 
 # Internal logic imports
 from utils.data_manager import load_data, save_data
+from utils.env_loader import load_dotenv_files
 from utils.mcdm_logic import QROFAHP, BWM_VIKOR, SWARA_MOORA, CRITIC_EDAS
 
+_BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv_files(_BACKEND_DIR / ".env", _BACKEND_DIR.parent / ".env")
+
 app = Flask(__name__)
-CORS(app)
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("CORS_ORIGINS", "http://127.0.0.1:5000,http://localhost:5000").split(",")
+    if o.strip()
+]
+CORS(app, origins=ALLOWED_ORIGINS)
+
+# Optional shared secret for write endpoints (set API_KEY in backend & frontend)
+API_KEY = os.getenv("API_KEY")
+if not API_KEY:
+    print("WARNING: API_KEY not set — /api/save_data is unprotected (local dev only).")
 
 # ==================== CONFIGURATION ====================
 CRITERIA_KEYS = ["spm_results", "previous_semester", "technical_skills", "aptitude_test"]
@@ -172,9 +188,41 @@ def get_career_insight(top_spec, weak_skills):
 def get_data():
     return jsonify(load_data())
 
+def _validate_expert_payload(payload):
+    """Validate structure of expert_data payload before persisting."""
+    if not isinstance(payload, dict):
+        return "Payload must be a JSON object."
+    required_sections = ("criteria", "riasec_weights", "mcdm")
+    for key in required_sections:
+        if key not in payload or not isinstance(payload[key], dict):
+            return f"Missing or invalid '{key}' section."
+    qrof = payload["mcdm"].get("qrof")
+    if isinstance(qrof, dict) and "matrix" in qrof:
+        mat = qrof["matrix"]
+        if (
+            not isinstance(mat, list)
+            or len(mat) != 4
+            or any(not isinstance(row, list) or len(row) != 4 for row in mat)
+        ):
+            return "Invalid q-ROF matrix dimensions (expected 4x4)."
+        for row in mat:
+            for cell in row:
+                if not isinstance(cell, (int, float)) or isinstance(cell, bool) or not (0 < float(cell) <= 9):
+                    return "Invalid q-ROF matrix value (expected number in (0, 9])."
+    return None
+
+
 @app.route('/api/save_data', methods=['POST'])
 def save():
-    save_data(request.json)
+    if API_KEY:
+        provided = request.headers.get("X-API-Key", "")
+        if not hmac.compare_digest(provided, API_KEY):
+            return jsonify({"error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True)
+    err = _validate_expert_payload(payload)
+    if err:
+        return jsonify({"error": err}), 400
+    save_data(payload)
     return jsonify({"status": "success"})
 
 @app.route('/api/calculate_weights', methods=['GET'])
@@ -298,4 +346,5 @@ def process_recommendation():
         return jsonify({"error": "Math Error"}), 500
 
 if __name__ == '__main__':
-    app.run(port=5001, debug=True)
+    debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(port=5001, debug=debug_mode)

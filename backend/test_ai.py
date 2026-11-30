@@ -1,6 +1,11 @@
 import os
+from pathlib import Path
 from google import genai
 from tavily import TavilyClient
+from utils.env_loader import load_dotenv_files
+
+_BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv_files(_BACKEND_DIR / ".env", _BACKEND_DIR.parent / ".env")
 
 # Read keys from the environment (GEMINI_API_KEY, TAVILY_API_KEY)
 GENAI_KEY = os.getenv("GEMINI_API_KEY")

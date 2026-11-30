@@ -181,26 +181,77 @@
 
     function render() {
         const container = document.getElementById('criteriaContainer');
-        container.innerHTML = '';
-        
+        container.textContent = '';
+
         for (const [cat, items] of Object.entries(criteriaConfig)) {
-            let catTitle = cat.replace('_', ' ').toUpperCase();
-            let html = `<h3>${catTitle}</h3><div class="table-wrapper"><table><thead><tr>`;
-            html += `<th style="text-align:left; width: 30%;">Criterion Name</th>`;
-            SPECS.forEach(s => html += `<th>${s.split(' ')[0]}</th>`);
-            html += `<th>Del</th></tr></thead><tbody>`;
-            
+            const heading = document.createElement('h3');
+            heading.textContent = cat.replace(/_/g, ' ').toUpperCase();
+            container.appendChild(heading);
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'table-wrapper';
+
+            const table = document.createElement('table');
+            const thead = document.createElement('thead');
+            const headerRow = document.createElement('tr');
+
+            const nameTh = document.createElement('th');
+            nameTh.style.textAlign = 'left';
+            nameTh.style.width = '30%';
+            nameTh.textContent = 'Criterion Name';
+            headerRow.appendChild(nameTh);
+
+            SPECS.forEach(s => {
+                const th = document.createElement('th');
+                th.textContent = s.split(' ')[0];
+                headerRow.appendChild(th);
+            });
+
+            const delTh = document.createElement('th');
+            delTh.textContent = 'Del';
+            headerRow.appendChild(delTh);
+
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
             for (const [name, weights] of Object.entries(items)) {
-                let displayName = name.replace(/_/g, ' ');
-                html += `<tr><td class="criterion-name">${displayName}</td>`;
+                const tr = document.createElement('tr');
+
+                const nameTd = document.createElement('td');
+                nameTd.className = 'criterion-name';
+                nameTd.textContent = name.replace(/_/g, ' ');
+                tr.appendChild(nameTd);
+
                 SPECS.forEach(s => {
-                    const val = weights[s] || 5;
-                    html += `<td><input type="number" class="weight-input" value="${val}" onchange="updateWeight('${cat}','${name}','${s}',this.value)"></td>`;
+                    const td = document.createElement('td');
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.className = 'weight-input';
+                    input.min = '1';
+                    input.max = '10';
+                    input.value = (weights && weights[s] !== undefined) ? weights[s] : 5;
+                    input.addEventListener('change', (e) => updateWeight(cat, name, s, e.target.value));
+                    td.appendChild(input);
+                    tr.appendChild(td);
                 });
-                html += `<td><button class="btn-delete" onclick="deleteEntry('${cat}','${name}')"><i class="fas fa-trash"></i></button></td></tr>`;
+
+                const delTd = document.createElement('td');
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn-delete';
+                const icon = document.createElement('i');
+                icon.className = 'fas fa-trash';
+                delBtn.appendChild(icon);
+                delBtn.addEventListener('click', () => deleteEntry(cat, name));
+                delTd.appendChild(delBtn);
+                tr.appendChild(delTd);
+
+                tbody.appendChild(tr);
             }
-            html += `</tbody></table></div>`;
-            container.innerHTML += html;
+            table.appendChild(tbody);
+            wrapper.appendChild(table);
+            container.appendChild(wrapper);
         }
     }
 

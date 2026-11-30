@@ -46,15 +46,28 @@
 
     function render() {
         const body = document.getElementById('riasecBody');
-        body.innerHTML = '';
+        body.textContent = '';
         SPECS.forEach(s => {
-            let row = `<tr><td style="text-align: left; color: #D34E4E;">${s}</td>`;
+            const tr = document.createElement('tr');
+            const labelTd = document.createElement('td');
+            labelTd.style.textAlign = 'left';
+            labelTd.style.color = '#D34E4E';
+            labelTd.textContent = s;
+            tr.appendChild(labelTd);
+
             TRAITS.forEach(t => {
-                const val = (riasecData[s] && riasecData[s][t] !== undefined) ? riasecData[s][t] : 5;
-                row += `<td><input type="number" class="weight-input" min="0" max="10" value="${val}" onchange="update('${s}','${t}',this.value)"></td>`;
+                const td = document.createElement('td');
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.className = 'weight-input';
+                input.min = '0';
+                input.max = '10';
+                input.value = (riasecData[s] && riasecData[s][t] !== undefined) ? riasecData[s][t] : 5;
+                input.addEventListener('change', (e) => update(s, t, e.target.value));
+                td.appendChild(input);
+                tr.appendChild(td);
             });
-            row += `</tr>`;
-            body.innerHTML += row;
+            body.appendChild(tr);
         });
     }
 
