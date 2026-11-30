@@ -18,7 +18,7 @@ An AI-enhanced decision-support web application that recommends one of five comp
 
 ## How It Works
 
-![System workflow: student input and expert portal feed the Flask backend, where the performance matrix runs through four MCDM methods and two AI agents produce the consensus ranking and career roadmap](image/FYP2%20workflow.jpg)
+![System workflow: student input and expert portal feed the Flask backend, where the performance matrix runs through four MCDM methods and two AI agents produce the consensus ranking and career roadmap](image/fyp-system-workflow.jpg)
 
 ```
 Student input (SPM grades, semester grades, skill ratings, RIASEC test)
@@ -78,7 +78,7 @@ Frontend (Flask, :5000): ranked results, per-method scores, AI reasoning, roadma
 ```
 FYP_Agentic_AI_for_adaptive_curriculum_formation/
 ├── image/
-│   └── FYP2 workflow.jpg      # System workflow diagram
+│   └── fyp-system-workflow.jpg # System workflow diagram
 ├── backend/
 │   ├── api.py                 # Flask API: data, weights, recommendation pipeline
 │   ├── test_ai.py             # Connectivity check for Gemini & Tavily keys
